@@ -33,10 +33,14 @@ print(f"         {speed:.1f} of 10 states a second, {len(dive.output)} pieces of
 assert speed > 8, "the game runs too slowly"
 
 print("--- a rewind and a pause")
+first = dive.numbers("banked")["score"]
 dive.look()
 dive.key("u")
-dive.wait("time goes back", lambda: dive.lines("rewind") == ["rewind left=2"] and dive.lines("rewound"))
-dive.wait("it says so", lambda: dive.shows("Rewinding") and dive.shows("2 rewinds"))
+dive.wait("time goes back", lambda: dive.lines("rewind") and dive.lines("rewound"))
+# a first dive worth 1,000 points earns one more
+left = 3 if first >= 1000 else 2
+assert dive.lines("rewind") == [f"rewind left={left}"], dive.lines("rewind")
+dive.wait("it says so", lambda: dive.shows("Rewinding") and dive.shows(f"{left} rewinds"))
 dive.look()
 dive.key("p")
 dive.wait("paused", lambda: dive.shows("Paused"))

@@ -12,6 +12,7 @@ carries the changes below. The sea, its rules and its pictures are upstream's.
   `main.nili`): upstream runs on Windows only in WSL. The calls that read keys,
   write frames and sleep are in a file of their own now, with a second version
   for the Windows console. On Linux and macOS they are the same as before.
+  The Windows file also has a `sincos`, which LLVM asks for and Windows lacks.
 - **Best score** (`main.nili`): kept in `$XDG_STATE_HOME/nili-dive/best`, not in
   `~/.nili-dive`. A score from there is taken over once.
 - **Narrow windows** (`main.nili`): below 66 columns the hint to swim up was
@@ -25,7 +26,8 @@ The game opens no connections and looks for no updates.
 
 - Upstream's workflow is removed on this branch (it releases on tags like ours).
 - `.github/workflows/asciiverse-release.yml`, `asciiverse/build.sh`,
-  `asciiverse/get-nili.sh`, `asciiverse/nili-for-intel.sh` (new): av archives for
+  `asciiverse/get-nili.sh`, `asciiverse/nili-for-intel.sh`,
+  `asciiverse/statx.c` (new): av archives for
   Linux (static, x86-64 and ARM64), macOS (Apple silicon and Intel) and Windows
   (x64), plus SHA256SUMS, on a `*-av.*` tag. Nili is release v0.8.1, checked by
   its SHA-256. There is no Nili for Intel Macs, so that program is made on Apple
