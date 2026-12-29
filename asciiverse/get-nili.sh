@@ -20,7 +20,7 @@ else
   echo "$sum  $name" | shasum -a 256 -c
 fi
 case $name in
-  *.zip) unzip -qo "$name" ;;
+  *.zip) 7z x -y -bso0 "$name" ;;
   *) tar -xzf "$name" ;;
 esac
 mv nili-"$version"-*/nili* .

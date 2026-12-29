@@ -19,7 +19,8 @@ case $target in
     # nili hands a static program to cc
     mkdir build/bin
     ln -s "$(command -v musl-gcc)" build/bin/cc
-    flags=-static ;;
+    musl-gcc -O2 -c asciiverse/statx.c -o build/statx.o
+    flags="-static statx.o" ;;
   *-windows-*)
     exe=nili-dive.exe
     cp asciiverse/windows/tty.nili build/tty.nili ;;
