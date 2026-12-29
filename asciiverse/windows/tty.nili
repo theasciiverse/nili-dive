@@ -1,5 +1,7 @@
 // the bytes that go to the terminal and come from it, on windows. asciiverse/build.sh puts this file in the place of
 // the other tty.nili
+import std.math;
+
 extern func GetStdHandle(which: u32) -> *u8;
 extern func GetConsoleMode(handle: *u8, mode: *u32) -> i32;
 extern func SetConsoleMode(handle: *u8, mode: u32) -> i32;
@@ -87,5 +89,14 @@ pub ikwid func send(text: &String) -> bool {
 pub ikwid func sleep_ms(ms: int) {
     if ms > 0 {
         Sleep(u32(ms));
+    }
+}
+
+// where the game asks for the sine and the cosine of one angle, llvm makes one call of the two, and the c library of
+// windows does not have it. the cosine is a sine here, or llvm would make this function call itself
+extern func sincos(angle: float, sine: *float, cosine: *float) {
+    ikwid {
+        sine.write(math.sin(angle));
+        cosine.write(math.sin(angle + math.PI / 2.0));
     }
 }
