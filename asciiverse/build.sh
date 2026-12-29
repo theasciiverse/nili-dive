@@ -24,6 +24,8 @@ case $target in
   *-windows-*)
     exe=nili-dive.exe
     cp asciiverse/windows/tty.nili build/tty.nili
+    # the tests need its sincos too
+    sed -i 's/^import term;$/import term;\nimport tty;/' build/tests.nili
     # with no clang in sight nili links by itself, and says so when it can't
     PATH=/c/Windows/System32:/usr/bin ;;
   x86_64-apple-darwin)
