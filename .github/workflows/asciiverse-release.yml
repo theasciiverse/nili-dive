@@ -80,9 +80,18 @@ jobs:
             x86_64-apple*) otool -L out/nili-dive; file out/nili-dive | grep x86_64 ;;
             *) otool -L out/nili-dive; file out/nili-dive | grep arm64 ;;
           esac
-      - name: Play a few seconds
-        if: matrix.target == 'aarch64-apple-darwin' || runner.os == 'Linux'
-        run: HOME="$RUNNER_TEMP/home" XDG_STATE_HOME="$RUNNER_TEMP/state" python3 smoke.py out/nili-dive
+      - uses: actions/setup-python@v5
+        if: matrix.target != 'x86_64-apple-darwin'
+        with:
+          python-version: "3.12"
+      - name: Play it
+        if: matrix.target != 'x86_64-apple-darwin'
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -m pip install --quiet ptyprocess
+          [ "$RUNNER_OS" != Windows ] || python -m pip install --quiet pywinpty
+          python asciiverse/play-check.py out/nili-dive*
       - name: Package
         run: |
           mkdir -p dist
