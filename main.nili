@@ -1,6 +1,7 @@
 // nili dive: a seal, a sea and one breath of air
 import canvas;
 import draw;
+import std.fs;
 import std.math;
 import std.os;
 import std.random;
@@ -41,15 +42,49 @@ struct Game {
     done: bool,
 }
 
-func best_path() -> String {
-    home = os.env("HOME").unwrap_or(String.from("."));
-    return f"{home}/.nili-dive";
+// $XDG_STATE_HOME/nili-dive, without that variable in ~/.local/state, or in %LOCALAPPDATA% on windows
+func state_dir() -> String {
+    mut base = os.env("XDG_STATE_HOME").unwrap_or(String.new());
+    if !os.is_windows() && !base.starts_with("/") {
+        base = String.new();
+    }
+    if base == "" && os.is_windows() {
+        base = os.env("LOCALAPPDATA").unwrap_or(String.new());
+    }
+    if base == "" {
+        home = os.env("HOME").unwrap_or(String.from("."));
+        base = f"{home}/.local/state";
+    }
+    return f"{base}/nili-dive";
+}
+
+func read_best(path: str) -> int {
+    match read_file(path) {
+        Ok(words) => { return max(0, parse_int(words.trim()).unwrap_or(0)); }
+        Err(_) => { return 0; }
+    }
 }
 
 func load_best() -> int {
-    match read_file(best_path()) {
-        Ok(words) => { return max(0, parse_int(words.trim()).unwrap_or(0)); }
-        Err(_) => { return 0; }
+    best = read_best(f"{state_dir()}/best");
+    if best > 0 || os.is_windows() {
+        return best;
+    }
+    // where it was before
+    home = os.env("HOME").unwrap_or(String.from("."));
+    old = read_best(f"{home}/.nili-dive");
+    if old > 0 {
+        save_best(old);
+    }
+    return old;
+}
+
+// when it can not be written only the record is lost. a second file first, so half a file never takes its place
+func save_best(best: int) {
+    dir = state_dir();
+    _ = fs.make_dir(dir);
+    if write_file(f"{dir}/best.new", f"{best}\n").is_ok() {
+        _ = fs.rename(f"{dir}/best.new", f"{dir}/best");
     }
 }
 
@@ -93,8 +128,7 @@ impl Game {
         if self.screen != Screen.Title && self.sea.score > self.best {
             self.best = self.sea.score;
             self.new_best = true;
-            // when it can not be written only the record is lost
-            write_file(best_path(), f"{self.best}\n");
+            save_best(self.best);
         }
     }
 
