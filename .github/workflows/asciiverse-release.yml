@@ -1,0 +1,116 @@
+# Builds Nili Dive for the Asciiverse catalog: one archive per target, named
+# nili-dive-<target>.tar.gz (Linux, macOS) or .zip (Windows), plus a SHA256SUMS
+# file, attached to a GitHub release (hub/catalog/SCHEMA.md,
+# release.source = "github").
+#
+# Tags look like v1.0.0-av.1: upstream's version, then our packaging release.
+# The Nili compiler is one fixed release, checked by its SHA-256
+# (asciiverse/get-nili.sh). It builds for the machine it runs on; the program
+# for Intel Macs is made on Apple silicon (asciiverse/nili-for-intel.sh), and
+# Windows on ARM runs the x64 program. To try the builds without a release:
+#   gh workflow run asciiverse-release.yml -f tag=asciiverse
+
+name: asciiverse-release
+
+on:
+  push:
+    tags: ["*-av.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to build and release, or a branch to build only"
+        required: true
+
+env:
+  ID: nili-dive
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, runner: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm }
+          - { target: aarch64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-pc-windows-msvc, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Get Nili
+        run: |
+          asciiverse/get-nili.sh "$RUNNER_TEMP/nili"
+          "$RUNNER_TEMP/nili/nili" --version
+          echo "NILI=$RUNNER_TEMP/nili/nili" >> "$GITHUB_ENV"
+      - name: musl
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools
+      - name: Nili for Intel Macs
+        if: matrix.target == 'x86_64-apple-darwin'
+        run: |
+          brew install --quiet llvm lld
+          "$(brew --prefix llvm)/bin/llvm-config" --version
+          asciiverse/nili-for-intel.sh "$NILI" "$RUNNER_TEMP/nili-src"
+          echo "NILI=$RUNNER_TEMP/nili-src/build/nili-stage1" >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          asciiverse/build.sh ${{ matrix.target }}
+          file out/nili-dive*
+          ls -l out
+      - name: Look at what it needs
+        if: runner.os != 'Windows'
+        run: |
+          case ${{ matrix.target }} in
+            *linux*) file out/nili-dive | grep -E 'statically linked|static-pie linked' ;;
+            x86_64-apple*) otool -L out/nili-dive; file out/nili-dive | grep x86_64 ;;
+            *) otool -L out/nili-dive; file out/nili-dive | grep arm64 ;;
+          esac
+      - name: Play a few seconds
+        if: matrix.target == 'aarch64-apple-darwin' || runner.os == 'Linux'
+        run: HOME="$RUNNER_TEMP/home" XDG_STATE_HOME="$RUNNER_TEMP/state" python3 smoke.py out/nili-dive
+      - name: Package
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd out && 7z a -bso0 "../dist/$ID-${{ matrix.target }}.zip" ./*)
+          else
+            tar -czf "dist/$ID-${{ matrix.target }}.tar.gz" -C out .
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
+  release:
+    needs: build
+    if: contains(inputs.tag || github.ref_name, '-av.')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Nili Dive $TAG" \
+                 --notes "Nili Dive ${TAG%%-av.*} by Tuna Kılıç (github.com/tuna4ll/nilidive), built for the Asciiverse catalog for Linux, macOS and Windows. MIT. Changes: see PATCHES.md."
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
