@@ -14,7 +14,7 @@ esac
 mkdir -p "$1"
 cd "$1"
 curl -fsSL --retry 3 -o "$name" "https://github.com/nili-lang/nili/releases/download/$version/nili-$version-$name"
-if command -v sha256sum >/dev/null; then
+if [ "$(uname -s)" != Darwin ]; then
   echo "$sum  $name" | sha256sum -c
 else
   echo "$sum  $name" | shasum -a 256 -c

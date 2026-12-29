@@ -23,7 +23,9 @@ case $target in
     flags="-static statx.o" ;;
   *-windows-*)
     exe=nili-dive.exe
-    cp asciiverse/windows/tty.nili build/tty.nili ;;
+    cp asciiverse/windows/tty.nili build/tty.nili
+    # with no clang in sight nili links by itself, and says so when it can't
+    PATH=/c/Windows/System32:/usr/bin ;;
   x86_64-apple-darwin)
     # the compiler's cache of its runtime does not tell processors apart
     HOME=$PWD/build/home
