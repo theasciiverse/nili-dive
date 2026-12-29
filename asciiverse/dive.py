@@ -55,12 +55,18 @@ class Dive:
                 return
             # the game asks how big the window is by going to its far corner
             if "9999H\x1b[6n" in text:
-                self.pty.write(f"\x1b[{self.size[1]};{self.size[0]}R")
+                self.answer(f"\x1b[{self.size[1]};{self.size[0]}R")
             elif "\x1b[6n" in text:
-                self.pty.write("\x1b[1;1R")
+                self.answer("\x1b[1;1R")
             if "\x1b[c" in text:
-                self.pty.write("\x1b[?62;22c")
+                self.answer("\x1b[?62;22c")
             self.output.append((time.time() - self.started, text))
+
+    def answer(self, text):
+        try:
+            self.pty.write(text)
+        except Exception:
+            pass  # the game has left, and its last output is still to be read
 
     def key(self, *names):
         for name in names:
@@ -145,6 +151,10 @@ class Dive:
             sys.exit("DOES NOT EXIT")
         if self.pty.exitstatus:
             sys.exit(f"exit status {self.pty.exitstatus}")
+        read = -1
+        while read < len(self.output):
+            read = len(self.output)
+            time.sleep(0.5)
 
     def stop(self):
         if self.pty.isalive():
