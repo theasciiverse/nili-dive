@@ -14,6 +14,8 @@ carries the changes below. The sea, its rules and its pictures are upstream's.
   for the Windows console. On Linux and macOS they are the same as before.
 - **Best score** (`main.nili`): kept in `$XDG_STATE_HOME/nili-dive/best`, not in
   `~/.nili-dive`. A score from there is taken over once.
+- **Narrow windows** (`main.nili`): below 66 columns the hint to swim up was
+  written over the depth and the rewinds; it is two lines higher there.
 - **Session log** (`session.nili`, new; `main.nili`): `LOG_LEVEL=info` writes the
   events of a game to stderr, `debug` also its state ten times a second.
 

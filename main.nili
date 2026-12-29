@@ -429,7 +429,9 @@ func paint_hud(c: &mut canvas.Canvas, g: &Game) {
     left = plural(g.rewinds, "rewind", "rewinds");
     c.text_over(c.w - 2 - len(left), c.rows() - 2, left, if g.rewinds > 0 { draw.ICE } else { draw.SALMON });
     if g.sea.dives == 0 && g.sea.haul > 0 && air < 0.6 {
-        c.text_center(c.rows() - 2, "Swim up to breathe and keep the points", draw.SNOW);
+        // in a narrow window the depth and the rewinds are in its way
+        row = c.rows() - if c.w < 66 { 4 } else { 2 };
+        c.text_center(row, "Swim up to breathe and keep the points", draw.SNOW);
     } else if air < 0.25 {
         c.text_center(c.rows() - 2, "Up, now", draw.SALMON);
     }
