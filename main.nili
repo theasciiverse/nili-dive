@@ -1,6 +1,7 @@
 // nili dive: a seal, a sea and one breath of air
 import canvas;
 import draw;
+import session;
 import std.fs;
 import std.math;
 import std.os;
@@ -122,6 +123,7 @@ impl Game {
         self.orders = world.none();
         self.screen = Screen.Playing;
         self.since = 0.0;
+        session.event("begin");
     }
 
     func keep_best(mut self) {
@@ -129,6 +131,7 @@ impl Game {
             self.best = self.sea.score;
             self.new_best = true;
             save_best(self.best);
+            session.event(f"best score={self.best}");
         }
     }
 
@@ -136,6 +139,7 @@ impl Game {
         if self.rewinds > 0 && len(self.past) > 0 {
             self.rewinds -= 1;
             self.screen = Screen.Rewinding;
+            session.event(f"rewind left={self.rewinds}");
         }
     }
 
@@ -194,6 +198,13 @@ impl Game {
         }
     }
 
+    // with what the player behind the title would do now, which the scripts in asciiverse/ press
+    func log_state(&self) {
+        o = self.sea.autopilot();
+        dash = if o.dash { 1 } else { 0 };
+        session.event(f"state y={int(self.sea.y)} air={int(self.sea.air * 100.0)} haul={self.sea.haul} score={self.sea.score} hint={o.x},{o.y},{dash}");
+    }
+
     // one sixtieth of a second
     func tick(mut self) {
         self.ticks += 1;
@@ -226,8 +237,19 @@ impl Game {
                         self.past.remove(0);
                     }
                 }
+                score = self.sea.score;
+                safe = self.sea.safe;
                 self.sea.step(self.orders);
                 self.orders = world.none();
+                if self.sea.score > score {
+                    session.event(f"banked points={self.sea.score - score} score={self.sea.score}");
+                }
+                if self.sea.safe > max(safe, 0.0) {
+                    session.event(f"hurt air={int(self.sea.air * 100.0)}");
+                }
+                if self.ticks % 6 == 0 && session.level() >= 2 {
+                    self.log_state();
+                }
                 if self.sea.gifts > 0 {
                     self.sea.gifts = 0;
                     if self.sea.next_gift > self.given {
@@ -238,6 +260,7 @@ impl Game {
                 if self.sea.over {
                     self.screen = Screen.Ended;
                     self.since = 0.0;
+                    session.event(f"over score={self.sea.score} fish={self.sea.fish_total} lost={self.sea.haul}");
                 }
             }
             Screen.Rewinding => {
@@ -248,6 +271,7 @@ impl Game {
                     self.sea.safe = max(self.sea.safe, 1.2);
                     self.orders = world.none();
                     self.screen = Screen.Playing;
+                    session.event("rewound");
                 }
             }
             Screen.Ended => {
@@ -509,6 +533,7 @@ func play() {
     mut rest: Vec[u8] = Vec.new();
     mut c = first_size(&mut rest);
     mut g = new_game(load_best());
+    session.event(f"start {c.columns()}x{c.rows()} best={g.best}");
     mut last = os.now_ms();
     mut asked = last;
     mut behind = 0.0;
@@ -522,6 +547,7 @@ func play() {
                 if w != c.columns() || h != c.rows() {
                     c = canvas.new(w, h, c.truecolor);
                     g.view = draw.follow(g.view, &g.sea, c.w, c.h, g.place(), true);
+                    session.event(f"size {w}x{h}");
                     if !tty.send(&String.from("\x1b[0m\x1b[2J")) {
                         return;
                     }
