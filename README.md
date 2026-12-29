@@ -1,44 +1,52 @@
 # Nili Dive
 
-A game for the terminal, written in [Nili](https://www.nili-lang.org). You are a seal. Dive, catch fish, and get back up before your air runs out.
+You are a seal, the sea is full of fish, and you have one breath. Dive, catch
+what you can, and get back up before your air runs out: only what you bring to
+the surface counts.
 
 ![A seal catching fish in the terminal](dive.gif)
 
-Fish only count once you are back at the surface, and the more you bring up in one dive, the more each of them is worth. Better fish live deeper, where it is dark and there are sharks. When a dive goes wrong, `u` rewinds the last 4 seconds.
+This is the Asciiverse edition: `PATCHES.md` lists what it changes. The game is
+Tuna Kılıç's, from https://github.com/tuna4ll/nilidive
 
 ## Play
 
-```
-curl -fsSL https://raw.githubusercontent.com/tuna4ll/nilidive/main/install.sh | sh
-nili-dive
-```
+    av install nili-dive
+    av play nili-dive
 
-That puts one file into `~/.local/bin`. You can also take it from the [releases](https://github.com/tuna4ll/nilidive/releases) yourself. There are downloads for Linux on x86_64 and for Macs with Apple silicon.
+It runs on Linux, macOS and Windows, in a window of **56x18 or larger**; a
+bigger one shows more of the sea. True color looks best, 256 colors work too. It
+is one small program: a release archive from this repository works on its own.
 
-On Windows it runs in WSL. The window needs at least 56 columns and 18 rows. A terminal with true color looks best, with 256 colors it works too.
+## Keys
 
-| key | |
-|---|---|
-| arrows, wasd | swim |
-| space | dash, costs air |
-| u | rewind 4 seconds |
-| p | pause |
-| q | quit |
+| Key | |
+| --- | --- |
+| Arrows or `W` `A` `S` `D` | Swim |
+| `Space` | Dash, which costs air |
+| `U` | Go back 4 seconds in time |
+| `P` or `Esc` | Pause |
+| `Enter` | Dive, or go on |
+| `Q` | Pause, and once more to quit |
 
-Your best score is kept in `~/.nili-dive`.
+The more fish you bring up in one dive, the more each of them is worth: twice
+the points from four fish, up to five times from sixteen. Better fish live
+deeper, where it is dark and there are sharks and stinging jellyfish. You start
+with three rewinds and earn more with points.
 
-## Build it yourself
+Your best score is kept in `$XDG_STATE_HOME/nili-dive/best`, which is
+`~/.local/state/nili-dive/best` on most systems and
+`%LOCALAPPDATA%\nili-dive\best` on Windows. The game is silent and never goes
+online. `LOG_LEVEL=info nili-dive 2>dive.log` keeps a log of a session.
 
-You need [Nili](https://www.nili-lang.org) 0.5.2 or newer.
+## Build
 
-```
-git clone https://github.com/tuna4ll/nilidive
-cd nilidive
-nili build main.nili -o nili-dive -O2
-```
+The game is written in [Nili](https://www.nili-lang.org), a young language by
+the same author. With its compiler, 0.8.1, on Linux or an Apple silicon Mac:
 
-## Code
+    nili test tests.nili
+    nili build main.nili -o nili-dive -O2
 
-`world.nili` is the game itself and knows nothing about the screen. `draw.nili` paints it, `canvas.nili` turns pixels into the fewest changes the terminal needs, `term.nili` reads keys, and `main.nili` has the screens and the loop. `nili test tests.nili` runs the tests.
+`asciiverse/build.sh` lays out the release archives, for Windows too.
 
-MIT
+MIT, see `LICENSE`; `THIRD-PARTY.md` has what else is in the programs.

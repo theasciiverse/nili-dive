@@ -1,1 +1,5 @@
 nili-dive
+/build/
+/out/
+/dist/
+__pycache__/
