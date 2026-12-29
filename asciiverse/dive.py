@@ -32,7 +32,9 @@ class Dive:
             from winpty import PtyProcess
             script = os.path.join(home, "dive.cmd")
             with open(script, "w") as file:
-                file.write(f"@{subprocess.list2cmdline([program])} 2>\"{self.log}\"\n@exit %errorlevel%\n")
+                file.write(f"@{subprocess.list2cmdline([program])} 2>\"{self.log}\"\n@set code=%errorlevel%\n"
+                           # the console drops what it has not shown yet when it closes
+                           "@ping -n 2 127.0.0.1 >nul\n@exit %code%\n")
             self.pty = PtyProcess.spawn(["cmd.exe", "/c", script], dimensions=(rows, cols), env=env)
         else:
             from ptyprocess import PtyProcessUnicode
