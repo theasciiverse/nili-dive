@@ -28,11 +28,12 @@ class Dive:
         env.update(HOME=home, USERPROFILE=home, XDG_STATE_HOME=os.path.join(home, "state"),
                    LOG_LEVEL="debug", TERM="xterm-256color", COLORTERM="truecolor",
                    LANG="C.UTF-8", USER="player", LOGNAME="player")
-        if WINDOWS:
+        if WINDOWS or os.environ.get("DIVE_SCREEN"):  # the variable tries this elsewhere
             import pyte
-            from winpty import PtyProcess
             self.screen = pyte.Screen(cols, rows)
             self.stream = pyte.Stream(self.screen)
+        if WINDOWS:
+            from winpty import PtyProcess
             script = os.path.join(home, "dive.cmd")
             with open(script, "w") as file:
                 file.write(f"@{subprocess.list2cmdline([program])} 2>\"{self.log}\"\n@set code=%errorlevel%\n"
@@ -67,16 +68,20 @@ class Dive:
 
     def shows(self, words):
         """Whether these words were drawn since the last look(); on Windows,
-        whether they are on the screen: its console sends a picture in bits."""
-        if WINDOWS:
+        whether they were on the screen: its console sends a picture in bits."""
+        if self.screen:
             while self.fed < len(self.output):
                 self.stream.feed(self.output[self.fed][1])
                 self.fed += 1
+                # some words stay for a moment only
+                if self.fed > self.seen and any(words in line for line in self.screen.display):
+                    return True
             return any(words in line for line in self.screen.display)
         text = "".join(t for _, t in list(self.output)[self.seen:])
         return words in re.sub(r"\x1b\[[0-9;?<>=]*[@-~]", "", text)
 
     seen = fed = 0
+    screen = None
 
     def look(self):
         self.seen = len(self.output)
@@ -101,6 +106,9 @@ class Dive:
                 sys.exit(f"MISSING: {what}")
             if act:
                 act()
+            while self.screen and self.fed < len(self.output):
+                self.stream.feed(self.output[self.fed][1])
+                self.fed += 1
             time.sleep(0.05)
         print(f"{time.time() - self.started:5.1f} s  {what}", flush=True)
 
