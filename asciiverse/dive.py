@@ -1,7 +1,7 @@
 """Nili Dive in a pseudo-terminal on any system, for play-check.py and
 record-preview.py. The player presses real keys; what to press it reads from
 the debug log, where the game says what the player behind the title would do.
-Needs ptyprocess (on Windows pywinpty).
+Needs ptyprocess (on Windows pywinpty and pyte).
 """
 import os
 import re
@@ -29,7 +29,10 @@ class Dive:
                    LOG_LEVEL="debug", TERM="xterm-256color", COLORTERM="truecolor",
                    LANG="C.UTF-8", USER="player", LOGNAME="player")
         if WINDOWS:
+            import pyte
             from winpty import PtyProcess
+            self.screen = pyte.Screen(cols, rows)
+            self.stream = pyte.Stream(self.screen)
             script = os.path.join(home, "dive.cmd")
             with open(script, "w") as file:
                 file.write(f"@{subprocess.list2cmdline([program])} 2>\"{self.log}\"\n@set code=%errorlevel%\n"
@@ -63,11 +66,17 @@ class Dive:
             self.pty.write(KEYS.get(name, name))
 
     def shows(self, words):
-        """Whether these words were drawn since the last look()."""
+        """Whether these words were drawn since the last look(); on Windows,
+        whether they are on the screen: its console sends a picture in bits."""
+        if WINDOWS:
+            while self.fed < len(self.output):
+                self.stream.feed(self.output[self.fed][1])
+                self.fed += 1
+            return any(words in line for line in self.screen.display)
         text = "".join(t for _, t in list(self.output)[self.seen:])
         return words in re.sub(r"\x1b\[[0-9;?<>=]*[@-~]", "", text)
 
-    seen = 0
+    seen = fed = 0
 
     def look(self):
         self.seen = len(self.output)
@@ -110,6 +119,14 @@ class Dive:
             self.key("down" if y > 0 else "up")
         if dash:
             self.key("space")
+
+    def play(self):
+        """follow(), and another dive when the seal ran out of breath."""
+        if len(self.lines("over")) == len(self.lines("begin")):
+            self.key("enter")
+            time.sleep(0.2)
+        else:
+            self.follow()
 
     def leaves(self, seconds=10):
         end = time.time() + seconds

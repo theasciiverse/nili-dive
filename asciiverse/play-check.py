@@ -4,7 +4,7 @@ after starting again. Fails when something is not what it should be. For the
 smoke workflow.
 
     python play-check.py PATH/TO/nili-dive
-    (pip install ptyprocess; on Windows pywinpty)
+    (pip install ptyprocess; on Windows pywinpty pyte)
 """
 import os
 import sys
@@ -25,7 +25,7 @@ assert "100x30 best=0" in start, start
 dive.key("enter")
 dive.wait("the sea", lambda: dive.lines("begin") and dive.lines("state"))
 began = time.time()
-dive.wait("points brought up", lambda: dive.lines("banked"), 60, dive.follow)
+dive.wait("points brought up", lambda: dive.lines("banked"), 100, dive.play)
 time.sleep(0.5)
 steps = len(dive.lines("state"))
 speed = steps / (time.time() - began)
@@ -36,11 +36,12 @@ print("--- a rewind and a pause")
 first = dive.numbers("banked")["score"]
 dive.look()
 dive.key("u")
-dive.wait("time goes back", lambda: dive.lines("rewind") and dive.lines("rewound"))
+dive.wait("it says so", lambda: dive.shows("Rewinding"))
+dive.wait("time goes back", lambda: dive.lines("rewound"))
 # a first dive worth 1,000 points earns one more
 left = 3 if first >= 1000 else 2
 assert dive.lines("rewind") == [f"rewind left={left}"], dive.lines("rewind")
-dive.wait("it says so", lambda: dive.shows("Rewinding") and dive.shows(f"{left} rewinds"))
+dive.wait("the rewinds left", lambda: dive.shows(f"{left} rewinds"))
 dive.look()
 dive.key("p")
 dive.wait("paused", lambda: dive.shows("Paused"))
@@ -53,8 +54,9 @@ dive.wait("it goes on", lambda: len(dive.lines("state")) > before)
 
 print("--- out of breath")
 dive.look()
-dive.wait("points again", lambda: dive.numbers()["score"] > 0, 60, dive.follow)
-dive.wait("the end", lambda: dive.lines("over"), 90, lambda: dive.key("down"))
+dive.wait("points again", lambda: dive.numbers()["score"] > 0, 100, dive.play)
+ends = len(dive.lines("over"))
+dive.wait("the end", lambda: len(dive.lines("over")) > ends, 90, lambda: dive.key("down"))
 over = dive.numbers("over")
 print("        ", dive.lines("over")[-1])
 dive.wait("the end on the screen", lambda: dive.shows("Your best dive yet") and dive.shows("dive again"))

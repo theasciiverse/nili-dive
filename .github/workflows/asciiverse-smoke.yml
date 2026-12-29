@@ -44,7 +44,7 @@ jobs:
         run: |
           irm https://asciiverse.sh/install.ps1 | iex
           Add-Content $env:GITHUB_PATH (Join-Path $env:LOCALAPPDATA 'Asciiverse\bin')
-          python -m pip install --quiet pywinpty
+          python -m pip install --quiet pywinpty pyte
 
       - name: Install and start the title
         shell: bash
