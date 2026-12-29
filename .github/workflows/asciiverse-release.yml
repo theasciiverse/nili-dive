@@ -10,6 +10,8 @@
 # Windows on ARM runs the x64 program. To try the builds without a release:
 #   gh workflow run asciiverse-release.yml -f tag=asciiverse
 
+# Started from the asciiverse branch.
+
 name: asciiverse-release
 
 on:
