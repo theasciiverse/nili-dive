@@ -1,0 +1,46 @@
+// the bytes that go to the terminal and come from it, on linux and macos. windows has its own version of this file in
+// asciiverse/windows, and asciiverse/build.sh takes the right one
+extern func read(fd: i32, data: *u8, count: uint) -> int;
+extern func write(fd: i32, data: *u8, count: uint) -> int;
+extern func usleep(us: u32) -> i32;
+
+// the shell around the game has set the terminal up already, and puts it back
+pub func begin() -> bool {
+    return true;
+}
+
+pub func end() {
+}
+
+// what was typed since the last time, without waiting
+pub ikwid func read_bytes() -> Vec[u8] {
+    mut buffer: Vec[u8] = Vec.new();
+    for i in 0..256 {
+        buffer.push(0);
+    }
+    got = read(0, buffer.as_ptr(), 256);
+    while len(buffer) > max(got, 0) {
+        buffer.pop();
+    }
+    return buffer;
+}
+
+// false when the terminal is gone
+pub ikwid func send(text: &String) -> bool {
+    bytes = text.bytes();
+    mut done = 0;
+    while done < len(bytes) {
+        n = write(1, bytes.as_ptr().offset(done), uint(len(bytes) - done));
+        if n <= 0 {
+            return false;
+        }
+        done += n;
+    }
+    return true;
+}
+
+pub ikwid func sleep_ms(ms: int) {
+    if ms > 0 {
+        usleep(u32(ms * 1000));
+    }
+}

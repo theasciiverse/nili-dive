@@ -5,6 +5,7 @@ import std.math;
 import std.os;
 import std.random;
 import term;
+import tty;
 import world;
 
 REWINDS = 3;
@@ -457,18 +458,18 @@ func paint(c: &mut canvas.Canvas, g: &Game) {
 func first_size(rest: &mut Vec[u8]) -> canvas.Canvas {
     truecolor = term.has_truecolor();
     for i in 0..100 {
-        for k in term.keys(rest, &term.read_bytes()) {
+        for k in term.keys(rest, &tty.read_bytes()) {
             if let term.Key.Size(w, h) = k {
                 return canvas.new(w, h, truecolor);
             }
         }
-        term.sleep_ms(5);
+        tty.sleep_ms(5);
     }
     return canvas.new(80, 24, truecolor);
 }
 
 func play() {
-    if !term.send(&String.from(f"{term.OPEN}{term.ASK_SIZE}")) {
+    if !tty.send(&String.from(f"{term.OPEN}{term.ASK_SIZE}")) {
         return;
     }
     mut rest: Vec[u8] = Vec.new();
@@ -482,12 +483,12 @@ func play() {
         // after a stop of the whole program the game goes on where it was
         behind = min(behind + float(max(0, now - last)) / 1000.0, 0.1);
         last = now;
-        for k in term.keys(&mut rest, &term.read_bytes()) {
+        for k in term.keys(&mut rest, &tty.read_bytes()) {
             if let term.Key.Size(w, h) = k {
                 if w != c.columns() || h != c.rows() {
                     c = canvas.new(w, h, c.truecolor);
                     g.view = draw.follow(g.view, &g.sea, c.w, c.h, g.place(), true);
-                    if !term.send(&String.from("\x1b[0m\x1b[2J")) {
+                    if !tty.send(&String.from("\x1b[0m\x1b[2J")) {
                         return;
                     }
                 }
@@ -512,10 +513,10 @@ func play() {
             asked = now;
             frame.push(term.ASK_SIZE);
         }
-        if !term.send(&frame) {
+        if !tty.send(&frame) {
             return;
         }
-        term.sleep_ms(16 - (os.now_ms() - now));
+        tty.sleep_ms(16 - (os.now_ms() - now));
     }
 }
 
@@ -533,13 +534,14 @@ func quoted(text: str) -> String {
 }
 
 func main() -> int {
-    if os.env("NILI_DIVE_INSIDE").is_some() {
+    if os.env("NILI_DIVE_INSIDE").is_some() || os.is_windows() {
+        if !tty.begin() {
+            os.eprint("nili dive needs a terminal");
+            return 1;
+        }
         play();
+        tty.end();
         return 0;
-    }
-    if os.is_windows() {
-        os.eprint("nili dive needs a unix terminal, on windows it runs in wsl");
-        return 1;
     }
     // the game runs inside a shell that puts the terminal back whatever happens to the game
     mut script = String.from("if ! test -t 0 || ! test -t 1; then echo 'nili dive needs a terminal' >&2; exit 1; fi\n");

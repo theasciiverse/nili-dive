@@ -1,9 +1,5 @@
-// the terminal: keys and its size come in, frames go out
+// the terminal: what its keys and its answers mean. tty.nili reads and writes the bytes
 import std.os;
-
-extern func read(fd: i32, data: *u8, count: uint) -> int;
-extern func write(fd: i32, data: *u8, count: uint) -> int;
-extern func usleep(us: u32) -> i32;
 
 pub enum Key {
     Up,
@@ -25,39 +21,6 @@ pub enum Key {
 pub OPEN = "\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1004h\x1b[2J";
 // goes to the far corner and asks where that is, so no os specific call is needed
 pub ASK_SIZE = "\x1b[9999;9999H\x1b[6n";
-
-// what was typed since the last time, without waiting
-pub ikwid func read_bytes() -> Vec[u8] {
-    mut buffer: Vec[u8] = Vec.new();
-    for i in 0..256 {
-        buffer.push(0);
-    }
-    got = read(0, buffer.as_ptr(), 256);
-    while len(buffer) > max(got, 0) {
-        buffer.pop();
-    }
-    return buffer;
-}
-
-// false when the terminal is gone
-pub ikwid func send(text: &String) -> bool {
-    bytes = text.bytes();
-    mut done = 0;
-    while done < len(bytes) {
-        n = write(1, bytes.as_ptr().offset(done), uint(len(bytes) - done));
-        if n <= 0 {
-            return false;
-        }
-        done += n;
-    }
-    return true;
-}
-
-pub ikwid func sleep_ms(ms: int) {
-    if ms > 0 {
-        usleep(u32(ms * 1000));
-    }
-}
 
 func letter(b: u8) -> Option[Key] {
     match char(b) {

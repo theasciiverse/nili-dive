@@ -1,0 +1,91 @@
+// the bytes that go to the terminal and come from it, on windows. asciiverse/build.sh puts this file in the place of
+// the other tty.nili
+extern func GetStdHandle(which: u32) -> *u8;
+extern func GetConsoleMode(handle: *u8, mode: *u32) -> i32;
+extern func SetConsoleMode(handle: *u8, mode: u32) -> i32;
+extern func GetNumberOfConsoleInputEvents(handle: *u8, count: *u32) -> i32;
+extern func ReadConsoleInputW(handle: *u8, record: *u32, room: u32, got: *u32) -> i32;
+extern func WriteFile(handle: *u8, bytes: *u8, size: u32, wrote: *u32, overlapped: *u8) -> i32;
+extern func Sleep(ms: u32);
+
+// STD_INPUT_HANDLE and STD_OUTPUT_HANDLE
+INPUT: u32 = 0xFFFFFFF6;
+OUTPUT: u32 = 0xFFFFFFF5;
+
+// how the console was set before
+mut old_input: u32 = 0;
+mut old_output: u32 = 0;
+
+// keys come as the bytes a unix terminal sends, and escape codes work. false when this is no console
+pub ikwid func begin() -> bool {
+    if GetConsoleMode(GetStdHandle(INPUT), ptr_to(old_input)) == 0 {
+        return false;
+    }
+    if GetConsoleMode(GetStdHandle(OUTPUT), ptr_to(old_output)) == 0 {
+        return false;
+    }
+    // ENABLE_VIRTUAL_TERMINAL_INPUT, and ENABLE_EXTENDED_FLAGS so that a click does not stop the game to select text
+    if SetConsoleMode(GetStdHandle(INPUT), 0x280) == 0 {
+        return false;
+    }
+    // ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING and DISABLE_NEWLINE_AUTO_RETURN
+    if SetConsoleMode(GetStdHandle(OUTPUT), 0xD) == 0 {
+        SetConsoleMode(GetStdHandle(INPUT), old_input);
+        return false;
+    }
+    return true;
+}
+
+// the same codes the shell sends on linux and macos
+pub ikwid func end() {
+    send(&String.from("\x1b[?2026l\x1b[?1004l\x1b[?7h\x1b[?25h\x1b[0m\x1b[?1049l"));
+    SetConsoleMode(GetStdHandle(OUTPUT), old_output);
+    SetConsoleMode(GetStdHandle(INPUT), old_input);
+}
+
+// what was typed since the last time, without waiting
+pub ikwid func read_bytes() -> Vec[u8] {
+    mut buffer: Vec[u8] = Vec.new();
+    console = GetStdHandle(INPUT);
+    for i in 0..256 {
+        mut waiting: u32 = 0;
+        if GetNumberOfConsoleInputEvents(console, ptr_to(waiting)) == 0 || waiting == 0 {
+            break;
+        }
+        // an INPUT_RECORD: what happened, whether the key went down, repeats and key, scan code and letter, shift keys
+        mut record: [u32; 5] = [0; 5];
+        mut got: u32 = 0;
+        if ReadConsoleInputW(console, ptr_to(record[0]), 1, ptr_to(got)) == 0 || got == 0 {
+            break;
+        }
+        letter = record[3] >> 16;
+        // 1 is KEY_EVENT
+        if (record[0] & 0xFFFF) == 1 && record[1] != 0 && letter > 0 && letter < 128 {
+            buffer.push(u8(letter));
+        }
+    }
+    return buffer;
+}
+
+// false when the terminal is gone
+pub ikwid func send(text: &String) -> bool {
+    bytes = text.bytes();
+    mut done = 0;
+    while done < len(bytes) {
+        mut wrote: u32 = 0;
+        if WriteFile(GetStdHandle(OUTPUT), bytes.as_ptr().offset(done), u32(len(bytes) - done), ptr_to(wrote), ptr_from(0)) == 0 {
+            return false;
+        }
+        if wrote == 0 {
+            return false;
+        }
+        done += int(wrote);
+    }
+    return true;
+}
+
+pub ikwid func sleep_ms(ms: int) {
+    if ms > 0 {
+        Sleep(u32(ms));
+    }
+}
